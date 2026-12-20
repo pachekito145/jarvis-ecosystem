@@ -1,0 +1,20 @@
+﻿# Secretos
+.env
+.dev.vars
+*.key
+secrets/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Node / Cloudflare
+node_modules/
+.wrangler/
+dist/
+
+# Datos locales
+*.db
+*.sqlite
+logs/
