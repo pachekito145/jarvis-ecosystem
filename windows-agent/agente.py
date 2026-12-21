@@ -50,7 +50,8 @@ def ejecutar_comando(datos):
             ["powershell", "-NoProfile", "-NonInteractive", "-Command",
              "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " + orden],
             capture_output=True, encoding="utf-8", errors="replace", timeout=120,
-            stdin=subprocess.DEVNULL)
+            stdin=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except subprocess.TimeoutExpired:
         return False, "El comando tardo mas de 120 segundos"
     return r.returncode == 0, (r.stdout + r.stderr).strip()[:4000]
