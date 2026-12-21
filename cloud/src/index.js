@@ -44,18 +44,18 @@ async function createTask(db, body) {
     .prepare("INSERT INTO tasks (type, payload, status, run_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id")
     .bind(type, JSON.stringify(payload), status, when.toISOString(), t, t)
     .first();
-  await log(db, "task.created", `#${row.id} ${type} ${status}`);
+  await log(db, "task.created", "#" + row.id + " " + type + " " + status);
   return json({ id: row.id, status }, 201);
 }
 
 async function changeStatus(db, id, from, to) {
   const marks = from.map(() => "?").join(",");
   const r = await db
-    .prepare(`UPDATE tasks SET status = ?, updated_at = ? WHERE id = ? AND status IN (${marks})`)
+    .prepare("UPDATE tasks SET status = ?, updated_at = ? WHERE id = ? AND status IN (" + marks + ")")
     .bind(to, now(), id, ...from)
     .run();
   if (!r.meta.changes) return json({ error: "no existe o no esta en ese estado" }, 409);
-  await log(db, `task.${to}`, `#${id}`);
+  await log(db, "task." + to, "#" + id);
   return json({ id, status: to });
 }
 
@@ -65,13 +65,13 @@ async function claim(db) {
   const t = now();
   const task = await db
     .prepare(
-      `UPDATE tasks SET status = 'running', updated_at = ?1
-       WHERE id = (SELECT id FROM tasks WHERE status = 'pending' AND type LIKE 'pc.%' AND run_at <= ?1 ORDER BY run_at, id LIMIT 1)
-       RETURNING id, type, payload`
+      "UPDATE tasks SET status = 'running', updated_at = ?1 " +
+        "WHERE id = (SELECT id FROM tasks WHERE status = 'pending' AND type LIKE 'pc.%' AND run_at <= ?1 ORDER BY run_at, id LIMIT 1) " +
+        "RETURNING id, type, payload"
     )
     .bind(t)
     .first();
-  if (task) await log(db, "task.claimed", `#${task.id}`);
+  if (task) await log(db, "task.claimed", "#" + task.id);
   return json({ stopped: false, task: task ? { ...task, payload: JSON.parse(task.payload) } : null });
 }
 
@@ -82,7 +82,7 @@ async function finish(db, id, body) {
     .bind(status, String(body.result ?? "").slice(0, 4000), now(), id)
     .run();
   if (!r.meta.changes) return json({ error: "la tarea no estaba en ejecucion" }, 409);
-  await log(db, `task.${status}`, `#${id}`);
+  await log(db, "task." + status, "#" + id);
   return json({ id, status });
 }
 
@@ -139,7 +139,7 @@ async function tick(env) {
     .prepare("UPDATE tasks SET status = 'due', updated_at = ?1 WHERE status = 'pending' AND type = 'reminder' AND run_at <= ?1 RETURNING id")
     .bind(t)
     .all();
-  for (const r of due.results) await log(db, "reminder.due", `#${r.id}`);
+  for (const r of due.results) await log(db, "reminder.due", "#" + r.id);
   const limit = new Date(Date.now() - LEASE_MINUTES * 60000).toISOString();
   await db
     .prepare("UPDATE tasks SET status = 'failed', result = 'sin respuesta del PC', updated_at = ? WHERE status = 'running' AND updated_at < ?")
